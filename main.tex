@@ -1,0 +1,1386 @@
+\documentclass[12pt,a4paper]{report}
+
+%-------------------------%
+%        PACKAGES         %
+%-------------------------%
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usepackage{tcolorbox}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{tabularx}
+\usepackage{booktabs}
+
+%-------------------------%
+%        MISE EN PAGE     %
+%-------------------------%
+\geometry{margin=2.5cm}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Maryem CHERIF}
+\fancyhead[R]{\leftmark}
+\fancyfoot[C]{\thepage}
+
+% Couleurs personnalisées
+\definecolor{lightgray}{gray}{0.95}
+\definecolor{darkblue}{RGB}{0, 60, 120}
+\definecolor{codegray}{gray}{0.9}
+\definecolor{securityred}{RGB}{220, 38, 38}
+\definecolor{successgreen}{RGB}{34, 197, 94}
+
+% Style des liens
+\hypersetup{
+    colorlinks=true,
+    linkcolor=darkblue,
+    urlcolor=darkblue,
+    citecolor=darkblue
+}
+
+%-------------------------%
+%   ENVIRONNEMENTS UTILES %
+%-------------------------%
+\newtcolorbox{protip}[1]{
+  colback=cyan!5!white,
+  colframe=cyan!60!black,
+  fonttitle=\bfseries,
+  title={#1}
+}
+
+\newtcolorbox{warningbox}[1]{
+  colback=red!5!white,
+  colframe=red!60!black,
+  fonttitle=\bfseries,
+  title={#1}
+}
+
+\newtcolorbox{definitionbox}[1]{
+  colback=green!5!white,
+  colframe=green!60!black,
+  fonttitle=\bfseries,
+  title={#1}
+}
+
+\newtcolorbox{toolbox}[1]{
+  colback=purple!5!white,
+  colframe=purple!60!black,
+  fonttitle=\bfseries,
+  title={#1}
+}
+
+\lstset{
+  backgroundcolor=\color{codegray},
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  tabsize=2,
+  language=bash
+}
+
+%-------------------------%
+%        DOCUMENT         %
+%-------------------------%
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Huge \bfseries Documentation Technique \\[0.3cm]
+    \textcolor{darkblue}{Pipeline CI/CD avec GitHub Actions}}\\[1.5cm]
+    {\Large Réalisé par : \textbf{Cherif Maryem}}\\[0.5cm]
+    {\large Spécialité : Cybersécurité et DevSecOps}\\[0.5cm]
+    {\large Date : Novembre 2025}\\[2cm]
+    \includegraphics[width=0.6\textwidth]{github-actions-for-localization.jpg}\\[1cm]
+    {\Large CHERIF Maryem}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+%-------------------------%
+\chapter{Introduction}
+
+Cette documentation présente de manière détaillée la conception, la configuration et le déploiement d'un pipeline \textbf{CI/CD sécurisé} à l'aide de \textbf{GitHub Actions}.  
+Ce document explique chaque étape  de la phase de développement jusqu'à la supervision post déploiement  dans une approche \textbf{DevSecOps complète}, afin de garantir à la fois \textbf{automatisation, sécurité et fiabilité} du processus logiciel.
+
+\begin{protip}{Objectif principal}
+L'objectif est de concevoir un pipeline complet intégrant :
+\begin{itemize}
+  \item la \textbf{construction automatique} du code (Build),
+  \item les \textbf{tests unitaires et d'intégration},
+  \item l'\textbf{analyse de sécurité automatisée} (SAST, DAST, IAST et SCA),
+  \item et le \textbf{déploiement sécurisé et supervisé} des applications conteneurisées.
+\end{itemize}
+\end{protip}
+
+\section{Qu'est-ce que DevSecOps ?}
+
+\begin{definitionbox}{Définition : DevSecOps}
+\textbf{DevSecOps} est l'intégration des pratiques de sécurité dans le cycle de vie DevOps. L'objectif est d'introduire la sécurité dès les premières phases du développement (principe du \textbf{Shift Left}), plutôt que de la traiter comme une étape finale.
+
+\vspace{0.3cm}
+\textbf{Principes clés :}
+\begin{itemize}
+  \item \textbf{Automatisation} : intégration de contrôles de sécurité automatisés
+  \item \textbf{Collaboration} : responsabilité partagée entre Dev, Ops et Sec
+  \item \textbf{Continuous Security} : surveillance permanente des vulnérabilités
+  \item \textbf{Feedback rapide} : détection précoce des failles
+\end{itemize}
+\end{definitionbox}
+
+%-------------------------%
+\chapter{Architecture du pipeline}
+
+\section{Schéma général}
+
+Le pipeline CI/CD est composé de plusieurs étapes interconnectées.  
+Chaque étape (ou "job") s'exécute dans un environnement isolé appelé \textbf{runner}.  
+Le processus global s'enchaîne automatiquement à partir d'un \textbf{événement déclencheur (push ou pull request)}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=2.5cm, auto]
+\node[draw, rounded corners, fill=blue!10, minimum width=3cm, minimum height=1cm] (event) {Event (Push)};
+\node[draw, rounded corners, fill=green!10, right of=event, node distance=4cm, minimum width=3cm, minimum height=1cm] (workflow) {Workflow};
+\node[draw, rounded corners, fill=orange!10, below of=workflow, node distance=2cm, minimum width=3cm, minimum height=1cm] (jobs) {Jobs};
+\node[draw, rounded corners, fill=yellow!10, below of=jobs, node distance=2cm, minimum width=3cm, minimum height=1cm] (steps) {Steps};
+\draw[->, thick] (event) -- (workflow);
+\draw[->, thick] (workflow) -- (jobs);
+\draw[->, thick] (jobs) -- (steps);
+\end{tikzpicture}
+\caption{Architecture simplifiée de GitHub Actions}
+\end{figure}
+
+\section{Description des composants}
+
+\begin{itemize}
+  \item \textbf{Event :} Déclenche l'exécution du pipeline (push, pull request, tag…).
+  \item \textbf{Workflow :} Fichier YAML décrivant la suite d'actions à effectuer.
+  \item \textbf{Job :} Ensemble d'étapes exécutées sur un environnement défini (runner).
+  \item \textbf{Step :} Tâche individuelle, comme un test, une compilation ou un scan de sécurité.
+\end{itemize}
+
+\begin{protip}{Bonne pratique}
+Organiser les jobs en plusieurs sections (build, test, analyse, déploiement) améliore la lisibilité et la maintenance du pipeline.
+\end{protip}
+
+%-------------------------%
+\chapter{Types d'analyses de sécurité}
+
+\section{Vue d'ensemble}
+
+Les tests de sécurité applicatifs se déclinent en quatre catégories principales, chacune couvrant un aspect spécifique du cycle de développement.
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{|l|X|l|}
+\hline
+\textbf{Type} & \textbf{Description} & \textbf{Phase} \\
+\hline
+SAST & Analyse statique du code source & Développement \\
+\hline
+DAST & Test dynamique de l'application en exécution & Test/Production \\
+\hline
+IAST & Analyse interactive pendant les tests & Test \\
+\hline
+SCA & Analyse des composants tiers & Développement \\
+\hline
+\end{tabularx}
+\caption{Comparaison des types d'analyses de sécurité}
+\end{table}
+
+\section{SAST - Static Application Security Testing}
+
+\begin{definitionbox}{Définition : SAST}
+\textbf{SAST} (Static Application Security Testing) est une méthode d'analyse de sécurité qui examine le \textbf{code source, bytecode ou binaire} d'une application sans l'exécuter. Elle permet d'identifier les vulnérabilités dès les premières phases de développement.
+\end{definitionbox}
+
+\subsection{Caractéristiques du SAST}
+
+\begin{itemize}
+  \item \textbf{Analyse White Box} : accès complet au code source
+  \item \textbf{Détection précoce} : identification des failles avant compilation
+  \item \textbf{Couverture complète} : analyse de 100\% du code
+  \item \textbf{Pas d'exécution requise} : fonctionne sur code statique
+\end{itemize}
+
+\subsection{Avantages et limites}
+
+\textbf{Avantages :}
+\begin{itemize}
+  \item Détection précoce des vulnérabilités (Shift Left)
+  \item Localisation précise des lignes de code problématiques
+  \item Intégration facile dans l'IDE du développeur
+  \item Pas besoin d'application déployée
+\end{itemize}
+
+\textbf{Limites :}
+\begin{itemize}
+  \item Taux élevé de faux positifs
+  \item Ne détecte pas les vulnérabilités de configuration
+  \item Peut manquer les problèmes d'exécution
+  \item Temps d'analyse parfois long sur gros projets
+\end{itemize}
+
+\subsection{Outils SAST populaires}
+
+\begin{toolbox}{Outils SAST recommandés}
+\begin{itemize}
+  \item \textbf{SonarQube} : open source, support multi-langages (Java, Python, JS, C\#, etc.)
+  \item \textbf{Checkmarx} : solution commerciale complète avec gestion des faux positifs
+  \item \textbf{Fortify Static Code Analyzer} : analyse approfondie pour applications critiques
+  \item \textbf{Semgrep} : outil open source rapide, basé sur des patterns
+  \item \textbf{Snyk Code} : analyse moderne avec suggestions de correction
+  \item \textbf{CodeQL} (GitHub) : requêtes sur le code pour détecter les vulnérabilités
+\end{itemize}
+\end{toolbox}
+
+\section{DAST - Dynamic Application Security Testing}
+
+\begin{definitionbox}{Définition : DAST}
+\textbf{DAST} (Dynamic Application Security Testing) est une méthode de test \textbf{Black Box} qui analyse une application en cours d'exécution, simulant des attaques réelles pour identifier les vulnérabilités exploitables.
+\end{definitionbox}
+
+\subsection{Caractéristiques du DAST}
+
+\begin{itemize}
+  \item \textbf{Analyse Black Box} : aucun accès au code source nécessaire
+  \item \textbf{Tests en conditions réelles} : application déployée et fonctionnelle
+  \item \textbf{Découverte de vulnérabilités runtime} : erreurs de configuration, injection SQL, XSS
+  \item \textbf{Vision attaquant} : simule des scénarios d'attaque réels
+\end{itemize}
+
+\subsection{Avantages et limites}
+
+\textbf{Avantages :}
+\begin{itemize}
+  \item Détecte les vulnérabilités exploitables réellement
+  \item Indépendant du langage de programmation
+  \item Peu de faux positifs
+  \item Teste l'infrastructure et la configuration
+\end{itemize}
+
+\textbf{Limites :}
+\begin{itemize}
+  \item Nécessite une application déployée
+  \item Couverture incomplète du code
+  \item Détection tardive dans le cycle de développement
+  \item Peut impacter les performances de l'application testée
+\end{itemize}
+
+\subsection{Outils DAST populaires}
+
+\begin{toolbox}{Outils DAST recommandés}
+\begin{itemize}
+  \item \textbf{OWASP ZAP} : scanner open source, idéal pour CI/CD
+  \item \textbf{Burp Suite} : suite complète pour tests d'intrusion web
+  \item \textbf{Acunetix} : scanner automatisé avec crawling avancé
+  \item \textbf{Netsparker} : détection automatique avec preuve d'exploitation
+  \item \textbf{AppScan} (IBM) : solution entreprise pour applications complexes
+  \item \textbf{Nikto} : scanner web léger pour audits rapides
+\end{itemize}
+\end{toolbox}
+
+\section{IAST - Interactive Application Security Testing}
+
+\begin{definitionbox}{Définition : IAST}
+\textbf{IAST} (Interactive Application Security Testing) combine les approches SAST et DAST en instrumentant l'application avec des agents qui analysent le comportement \textbf{en temps réel} pendant les tests fonctionnels.
+\end{definitionbox}
+
+\subsection{Caractéristiques du IAST}
+
+\begin{itemize}
+  \item \textbf{Analyse Grey Box} : combine visibilité interne et tests externes
+  \item \textbf{Instrumentation} : agents intégrés dans l'application
+  \item \textbf{Détection en temps réel} : pendant l'exécution des tests
+  \item \textbf{Corrélation précise} : lie les vulnérabilités au code source exact
+\end{itemize}
+
+\subsection{Avantages et limites}
+
+\textbf{Avantages :}
+\begin{itemize}
+  \item Très peu de faux positifs
+  \item Localisation précise des vulnérabilités
+  \item Couverture étendue avec visibilité interne
+  \item S'intègre naturellement dans les tests existants
+\end{itemize}
+
+\textbf{Limites :}
+\begin{itemize}
+  \item Nécessite l'instrumentation de l'application
+  \item Impact potentiel sur les performances
+  \item Dépend de la qualité des tests fonctionnels
+  \item Moins d'outils matures sur le marché
+\end{itemize}
+
+\subsection{Outils IAST populaires}
+
+\begin{toolbox}{Outils IAST recommandés}
+\begin{itemize}
+  \item \textbf{Contrast Security} : leader du marché IAST
+  \item \textbf{Seeker} (Synopsys) : instrumentation runtime pour Java/.NET
+  \item \textbf{Hdiv Security} : protection runtime pour applications web
+  \item \textbf{Checkmarx IAST} : intégré dans la suite Checkmarx
+\end{itemize}
+\end{toolbox}
+
+\section{SCA - Software Composition Analysis}
+
+\begin{definitionbox}{Définition : SCA}
+\textbf{SCA} (Software Composition Analysis) est une méthode d'analyse qui identifie les \textbf{composants open source et tiers} utilisés dans une application, ainsi que leurs vulnérabilités connues (CVE).
+\end{definitionbox}
+
+\subsection{Caractéristiques du SCA}
+
+\begin{itemize}
+  \item \textbf{Inventaire des dépendances} : liste complète des bibliothèques
+  \item \textbf{Détection des CVE} : vulnérabilités publiques connues
+  \item \textbf{Analyse des licences} : conformité légale
+  \item \textbf{Surveillance continue} : alertes sur nouvelles vulnérabilités
+\end{itemize}
+
+\subsection{Pourquoi le SCA est crucial ?}
+
+\begin{warningbox}{Importance du SCA}
+Selon les études récentes :
+\begin{itemize}
+  \item 70-90\% du code d'une application moderne provient de composants open source
+  \item 85\% des applications contiennent des vulnérabilités dans leurs dépendances
+  \item Les attaques sur la supply chain (chaîne d'approvisionnement) sont en augmentation
+\end{itemize}
+\end{warningbox}
+
+\subsection{Outils SCA populaires}
+
+\begin{toolbox}{Outils SCA recommandés}
+\begin{itemize}
+  \item \textbf{OWASP Dependency-Check} : gratuit, supporte Java, .NET, Python, Ruby
+  \item \textbf{Snyk Open Source} : base de données de vulnérabilités étendue
+  \item \textbf{WhiteSource (Mend)} : gestion complète des licences et vulnérabilités
+  \item \textbf{Black Duck} (Synopsys) : solution entreprise complète
+  \item \textbf{JFrog Xray} : intégré aux registres d'artifacts
+  \item \textbf{Trivy} : scanner rapide pour conteneurs et filesystems
+  \item \textbf{Dependabot} (GitHub) : alertes automatiques sur les dépendances
+\end{itemize}
+\end{toolbox}
+
+\section{Comparaison et complémentarité}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{|l|X|X|X|}
+\hline
+\textbf{Critère} & \textbf{SAST} & \textbf{DAST} & \textbf{IAST} \\
+\hline
+Accès au code & Oui (White Box) & Non (Black Box) & Oui (Grey Box) \\
+\hline
+Phase d'utilisation & Développement & Test/Prod & Test \\
+\hline
+Faux positifs & Élevés & Faibles & Très faibles \\
+\hline
+Couverture & 100\% du code & Partielle & Étendue \\
+\hline
+Vitesse & Rapide à moyenne & Lente & Moyenne \\
+\hline
+\end{tabularx}
+\caption{Comparaison détaillée SAST, DAST, IAST}
+\end{table}
+
+\begin{protip}{Stratégie optimale}
+La meilleure approche consiste à combiner ces quatre techniques :
+\begin{itemize}
+  \item \textbf{SAST} : en développement (IDE et pre-commit)
+  \item \textbf{SCA} : à chaque build pour surveiller les dépendances
+  \item \textbf{IAST} : pendant les tests d'intégration
+  \item \textbf{DAST} : avant déploiement en production
+\end{itemize}
+Cette stratégie en \textbf{profondeur} garantit une couverture maximale.
+\end{protip}
+
+%-------------------------%
+\chapter{Mise en œuvre du pipeline}
+
+\section{Étapes principales du pipeline}
+
+Le pipeline suit un enchaînement logique en cinq phases :
+\begin{enumerate}
+  \item \textbf{Checkout du code} : récupération du dépôt GitHub.
+  \item \textbf{Installation des dépendances} : préparation de l'environnement.
+  \item \textbf{Analyse statique et test unitaire} : vérification du code.
+  \item \textbf{Build et packaging Docker}.
+  \item \textbf{Déploiement et notification}.
+\end{enumerate}
+
+\section{Exemple de workflow GitHub Actions}
+
+\begin{lstlisting}[language=yaml, caption=Exemple complet de pipeline CI/CD]
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout du code source
+        uses: actions/checkout@v3
+
+      - name: Installation de Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Installation des dépendances
+        run: npm install
+
+      - name: Exécution des tests unitaires
+        run: npm test
+
+      - name: Analyse de sécurité avec Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          format: 'table'
+
+      - name: Construction de l'image Docker
+        run: docker build -t myapp:latest .
+
+      - name: Scan d'image Docker avec Trivy
+        run: trivy image myapp:latest
+
+      - name: Push vers Docker Hub
+        run: |
+          docker login -u ${{ secrets.DOCKER_USER }} -p ${{ secrets.DOCKER_PASS }}
+          docker push myapp:latest
+\end{lstlisting}
+
+\begin{protip}{Sécurité dans GitHub Actions}
+Stockez les mots de passe et jetons dans \textbf{GitHub Secrets} pour éviter toute fuite d'informations sensibles.
+\end{protip}
+
+%-------------------------%
+\chapter{Intégration DevSecOps avancée}
+
+\section{Analyse statique du code (SAST)}
+
+\subsection{Outil : SonarQube}
+L'analyse statique permet de détecter les vulnérabilités dans le code source avant le déploiement.
+
+\begin{lstlisting}[language=bash, caption=Analyse de code avec SonarQube]
+mvn clean verify sonar:sonar \
+  -Dsonar.projectKey=tp-foyer \
+  -Dsonar.host.url=http://localhost:9000 \
+  -Dsonar.login=${SONAR_TOKEN}
+\end{lstlisting}
+
+\textbf{Métriques analysées par SonarQube :}
+\begin{itemize}
+  \item \textbf{Bugs} : erreurs de code susceptibles de causer des dysfonctionnements
+  \item \textbf{Vulnérabilités} : failles de sécurité (injection SQL, XSS, etc.)
+  \item \textbf{Code Smells} : problèmes de maintenabilité du code
+  \item \textbf{Couverture} : pourcentage de code couvert par les tests
+  \item \textbf{Duplication} : code dupliqué à refactoriser
+\end{itemize}
+
+\subsection{Outil : Semgrep}
+
+\begin{lstlisting}[language=bash, caption=Scan rapide avec Semgrep]
+semgrep --config=auto --json -o semgrep-results.json .
+\end{lstlisting}
+
+Semgrep utilise des règles personnalisables pour détecter des patterns de code vulnérables spécifiques à votre contexte.
+
+\section{Analyse des dépendances (SCA)}
+
+\subsection{Outil : OWASP Dependency-Check}
+Permet de repérer les bibliothèques tierces vulnérables.
+
+\begin{lstlisting}[language=bash, caption=Exécution d'un scan de dépendances]
+dependency-check.sh --scan . --format HTML --out reports/
+\end{lstlisting}
+
+\subsection{Outil : Snyk}
+
+\begin{lstlisting}[language=bash, caption=Scan et correction automatique avec Snyk]
+# Installation
+npm install -g snyk
+
+# Authentification
+snyk auth
+
+# Scan des vulnérabilités
+snyk test
+
+# Correction automatique
+snyk wizard
+\end{lstlisting}
+
+\textbf{Fonctionnalités clés de Snyk :}
+\begin{itemize}
+  \item Base de données propriétaire de vulnérabilités
+  \item Suggestions de correctifs automatiques
+  \item Surveillance continue des nouvelles CVE
+  \item Intégration IDE et CI/CD
+\end{itemize}
+
+\begin{warningbox}{Attention}
+Lancer les scans SCA à chaque modification du fichier de dépendances (package.json, pom.xml, requirements.txt) pour une protection continue.
+\end{warningbox}
+
+\section{Analyse dynamique (DAST)}
+
+\subsection{Outil : OWASP ZAP}
+L'analyse dynamique simule une attaque réelle sur une application déployée pour identifier les failles d'exécution.
+
+\begin{lstlisting}[language=bash, caption=Exécution OWASP ZAP en mode scan]
+docker run -t owasp/zap2docker-stable zap-baseline.py \
+  -t http://localhost:8080 -r zap_report.html
+\end{lstlisting}
+
+\textbf{Types de scans ZAP :}
+\begin{itemize}
+  \item \textbf{Baseline Scan} : rapide, détection des vulnérabilités communes
+  \item \textbf{Full Scan} : analyse exhaustive avec spider et attaques actives
+  \item \textbf{API Scan} : spécialisé pour les APIs REST/GraphQL
+\end{itemize}
+
+\subsection{Outil : Nikto}
+
+\begin{lstlisting}[language=bash, caption=Scan web avec Nikto]
+nikto -h http://localhost:8080 -o nikto-report.html -Format html
+\end{lstlisting}
+
+Nikto est particulièrement efficace pour détecter :
+\begin{itemize}
+  \item Serveurs et versions obsolètes
+  \item Fichiers et scripts dangereux
+  \item Mauvaises configurations du serveur
+  \item Options HTTP non sécurisées
+\end{itemize}
+
+\section{Scan d'images conteneurisées}
+
+\subsection{Outil : Trivy}
+Trivy est intégré pour vérifier la présence de vulnérabilités dans les images Docker.
+
+\begin{lstlisting}[language=bash, caption=Scan complet avec Trivy]
+# Scan d'image Docker
+trivy image myapp:latest
+
+# Scan avec sévérité minimale
+trivy image --severity HIGH,CRITICAL myapp:latest
+
+# Scan du filesystem
+trivy fs --security-checks vuln,config .
+
+# Export au format JSON
+trivy image -f json -o results.json myapp:latest
+\end{lstlisting}
+
+\subsection{Outil : Clair}
+
+\begin{lstlisting}[language=bash, caption=Scan avec Clair]
+clairctl analyze myapp:latest
+clairctl report myapp:latest
+\end{lstlisting}
+
+\subsection{Comparaison des scanners de conteneurs}
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{|l|X|X|}
+\hline
+\textbf{Outil} & \textbf{Avantages} & \textbf{Usage optimal} \\
+\hline
+Trivy & Rapide, facile, multi-format & CI/CD, scan quotidien \\
+\hline
+Clair & Base de données étendue & Registres d'entreprise \\
+\hline
+Anchore & Politique personnalisable & Gouvernance stricte \\
+\hline
+Snyk Container & Conseils de remédiation & Workflow développeur \\
+\hline
+\end{tabularx}
+\caption{Comparaison des outils de scan de conteneurs}
+\end{table}
+
+\section{Gestion des secrets}
+
+\subsection{Outil : GitGuardian}
+
+\begin{lstlisting}[language=bash, caption=Détection de secrets avec GitGuardian]
+ggshield secret scan path .
+\end{lstlisting}
+
+\subsection{Outil : TruffleHog}
+
+\begin{lstlisting}[language=bash, caption=Recherche de secrets dans l'historique Git]
+trufflehog git https://github.com/user/repo --json
+\end{lstlisting}
+
+\begin{warningbox}{Sécurité des secrets}
+Ne jamais commiter :
+\begin{itemize}
+  \item Clés API, tokens d'accès
+  \item Mots de passe, credentials
+  \item Certificats et clés privées
+  \item Variables d'environnement sensibles
+\end{itemize}
+Utilisez plutôt des gestionnaires de secrets comme \textbf{HashiCorp Vault}, \textbf{AWS Secrets Manager}, ou \textbf{GitHub Secrets}.
+\end{warningbox}
+
+%-------------------------%
+\chapter{Outils DevSecOps essentiels}
+
+\section{Panorama des outils par catégorie}
+
+\subsection{Analyse de code et qualité}
+
+\begin{toolbox}{Outils d'analyse statique}
+\begin{itemize}
+  \item \textbf{SonarQube/SonarCloud} : plateforme complète d'analyse de qualité
+  \item \textbf{Checkmarx SAST} : analyse approfondie pour sécurité critique
+  \item \textbf{Semgrep} : patterns personnalisables, très rapide
+  \item \textbf{CodeQL} : requêtes sur graphe de code (GitHub Advanced Security)
+  \item \textbf{ESLint/Pylint} : linters spécifiques par langage
+  \item \textbf{SpotBugs} : détection de bugs pour Java
+\end{itemize}
+\end{toolbox}
+
+\subsection{Analyse des dépendances}
+
+\begin{toolbox}{Outils SCA}
+\begin{itemize}
+  \item \textbf{Snyk} : plateforme complète avec auto-remédiation
+  \item \textbf{OWASP Dependency-Check} : gratuit et efficace
+  \item \textbf{Dependabot} : alertes automatiques GitHub
+  \item \textbf{WhiteSource Renovate} : mises à jour automatiques
+  \item \textbf{JFrog Xray} : analyse profonde des artifacts
+  \item \textbf{Black Duck} : solution entreprise complète
+\end{itemize}
+\end{toolbox}
+
+\subsection{Tests dynamiques et pentesting}
+
+\begin{toolbox}{Outils DAST}
+\begin{itemize}
+  \item \textbf{OWASP ZAP} : scanner open source complet
+  \item \textbf{Burp Suite} : référence pour pentesting web
+  \item \textbf{Acunetix} : scanner automatisé commercial
+  \item \textbf{Nikto} : scanner web léger et rapide
+  \item \textbf{Nuclei} : scanner basé sur templates
+  \item \textbf{SQLMap} : détection et exploitation d'injection SQL
+\end{itemize}
+\end{toolbox}
+
+\subsection{Sécurité des conteneurs}
+
+\begin{toolbox}{Outils de scan de conteneurs}
+\begin{itemize}
+  \item \textbf{Trivy} : polyvalent et rapide
+  \item \textbf{Clair} : intégration registres
+  \item \textbf{Anchore Engine} : politique de conformité
+  \item \textbf{Grype} : scanner de vulnérabilités
+  \item \textbf{Snyk Container} : conseils de correction
+  \item \textbf{Docker Bench Security} : audit configuration Docker
+\end{itemize}
+\end{toolbox}
+
+\subsection{Infrastructure as Code (IaC)}
+
+\begin{toolbox}{Outils de scan IaC}
+\begin{itemize}
+  \item \textbf{Checkov} : scan Terraform, Kubernetes, Docker
+  \item \textbf{TFSec} : sécurité Terraform
+  \item \textbf{Terrascan} : détection de violations de politiques
+  \item \textbf{KICS} : scan multi-plateforme (Terraform, K8s, Ansible)
+  \item \textbf{Prowler} : audit AWS/Azure/GCP
+  \item \textbf{ScoutSuite} : évaluation de sécurité cloud
+\end{itemize}
+\end{toolbox}
+
+\subsection{Gestion des secrets}
+
+\begin{toolbox}{Outils de détection et gestion des secrets}
+\begin{itemize}
+  \item \textbf{GitGuardian} : détection temps réel dans Git
+  \item \textbf{TruffleHog} : recherche dans l'historique
+  \item \textbf{Gitleaks} : scanner de secrets léger
+  \item \textbf{HashiCorp Vault} : gestionnaire de secrets
+  \item \textbf{AWS Secrets Manager} : secrets cloud AWS
+  \item \textbf{Azure Key Vault} : coffre-fort Azure
+\end{itemize}
+\end{toolbox}
+
+\subsection{Surveillance et monitoring}
+
+\begin{toolbox}{Outils de supervision}
+\begin{itemize}
+  \item \textbf{Prometheus} : collecte de métriques
+  \item \textbf{Grafana} : visualisation et dashboards
+  \item \textbf{ELK Stack} : logs et analytics (Elasticsearch, Logstash, Kibana)
+  \item \textbf{Datadog} : plateforme de monitoring cloud
+  \item \textbf{New Relic} : APM et observabilité
+  \item \textbf{Falco} : détection d'anomalies runtime Kubernetes
+\end{itemize}
+\end{toolbox}
+
+\section{Workflow d'intégration des outils}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=2cm, auto]
+\tikzstyle{stage}=[rectangle, draw, rounded corners, fill=blue!20, text width=3cm, text centered, minimum height=1cm]
+\tikzstyle{tool}=[rectangle, draw, fill=green!10, text width=2.5cm, text centered, minimum height=0.7cm, font=\small]
+
+\node[stage] (dev) {Développement};
+\node[stage, right of=dev, node distance=5cm] (commit) {Pre-commit};
+\node[stage, right of=commit, node distance=5cm] (ci) {CI Build};
+\node[stage, below of=ci, node distance=3cm] (test) {Test};
+\node[stage, left of=test, node distance=5cm] (deploy) {Déploiement};
+\node[stage, left of=deploy, node distance=5cm] (prod) {Production};
+
+\node[tool, below of=dev, node distance=1.5cm] (devtools) {IDE plugins\\SonarLint};
+\node[tool, below of=commit, node distance=1.5cm] (pretools) {Gitleaks\\Semgrep};
+\node[tool, below of=ci, node distance=1.5cm] (citools) {SAST\\SCA\\Trivy};
+\node[tool, below of=test, node distance=1.5cm] (testtools) {DAST\\IAST\\ZAP};
+\node[tool, below of=deploy, node distance=1.5cm] (deptools) {IaC scan\\Config check};
+\node[tool, below of=prod, node distance=1.5cm] (prodtools) {Monitoring\\Falco};
+
+\draw[->, thick] (dev) -- (commit);
+\draw[->, thick] (commit) -- (ci);
+\draw[->, thick] (ci) -- (test);
+\draw[->, thick] (test) -- (deploy);
+\draw[->, thick] (deploy) -- (prod);
+
+\draw[->, dashed] (devtools) -- (dev);
+\draw[->, dashed] (pretools) -- (commit);
+\draw[->, dashed] (citools) -- (ci);
+\draw[->, dashed] (testtools) -- (test);
+\draw[->, dashed] (deptools) -- (deploy);
+\draw[->, dashed] (prodtools) -- (prod);
+\end{tikzpicture}
+\caption{Intégration des outils de sécurité dans le pipeline}
+\end{figure}
+
+%-------------------------%
+\chapter{Pipeline CI/CD complet avec sécurité intégrée}
+
+\section{Workflow GitHub Actions avancé}
+
+\begin{lstlisting}[language=yaml, caption=Pipeline CI/CD DevSecOps complet]
+name: DevSecOps Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  DOCKER_IMAGE: myapp
+  DOCKER_TAG: ${{ github.sha }}
+
+jobs:
+  # Job 1: Analyse de sécurité du code
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0  # Pour analyse complète
+
+      - name: Scan des secrets avec Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Analyse SAST avec Semgrep
+        uses: returntocorp/semgrep-action@v1
+        with:
+          config: auto
+
+      - name: SCA avec Snyk
+        uses: snyk/actions/node@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=high
+
+  # Job 2: Build et tests
+  build-and-test:
+    needs: security-scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test -- --coverage
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+
+      - name: Analyse SonarQube
+        uses: sonarsource/sonarqube-scan-action@master
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+  # Job 3: Build et scan Docker
+  docker-security:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Build Docker image
+        run: |
+          docker build -t ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }} .
+          docker tag ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }} \
+                     ${{ env.DOCKER_IMAGE }}:latest
+
+      - name: Scan avec Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }}
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v2
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: Scan avec Snyk Container
+        uses: snyk/actions/docker@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          image: ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }}
+          args: --severity-threshold=high
+
+      - name: Docker Bench Security
+        run: |
+          docker run --rm --net host --pid host --userns host \
+            --cap-add audit_control \
+            -v /var/lib:/var/lib \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v /etc:/etc --label docker_bench_security \
+            docker/docker-bench-security
+
+  # Job 4: Tests DAST
+  dast-scan:
+    needs: docker-security
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Démarrer l'application
+        run: |
+          docker run -d -p 8080:8080 \
+            --name test-app \
+            ${{ env.DOCKER_IMAGE }}:latest
+          sleep 30  # Attendre le démarrage
+
+      - name: OWASP ZAP Baseline Scan
+        uses: zaproxy/action-baseline@v0.7.0
+        with:
+          target: 'http://localhost:8080'
+          rules_file_name: '.zap/rules.tsv'
+          cmd_options: '-a'
+
+      - name: Nikto Web Scanner
+        run: |
+          docker run --network host frapsoft/nikto \
+            -h http://localhost:8080 -o nikto-report.html
+
+      - name: Arrêter l'application
+        if: always()
+        run: docker stop test-app && docker rm test-app
+
+  # Job 5: Déploiement
+  deploy:
+    needs: [docker-security, dast-scan]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Push Docker image
+        run: |
+          docker push ${{ env.DOCKER_IMAGE }}:${{ env.DOCKER_TAG }}
+          docker push ${{ env.DOCKER_IMAGE }}:latest
+
+      - name: Scan IaC avec Checkov
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: ./infrastructure
+          framework: terraform
+
+      - name: Deploy to production
+        run: |
+          # Commandes de déploiement (kubectl, helm, etc.)
+          echo "Deploying to production..."
+
+      - name: Notification Slack
+        uses: 8398a7/action-slack@v3
+        with:
+          status: ${{ job.status }}
+          text: 'Deployment completed successfully'
+          webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+        if: always()
+\end{lstlisting}
+
+\section{Configuration des outils}
+
+\subsection{Configuration SonarQube}
+
+Fichier \texttt{sonar-project.properties} :
+\begin{lstlisting}[language=bash, caption=Configuration SonarQube]
+sonar.projectKey=myapp
+sonar.projectName=My Application
+sonar.projectVersion=1.0
+sonar.sources=src
+sonar.tests=tests
+sonar.language=js
+sonar.sourceEncoding=UTF-8
+sonar.javascript.lcov.reportPaths=coverage/lcov.info
+
+# Quality Gates
+sonar.qualitygate.wait=true
+sonar.qualitygate.timeout=300
+\end{lstlisting}
+
+\subsection{Configuration OWASP ZAP}
+
+Fichier \texttt{.zap/rules.tsv} :
+\begin{lstlisting}[caption=Règles ZAP personnalisées]
+10020	IGNORE	(X-Frame-Options Header Not Set)
+10021	IGNORE	(X-Content-Type-Options Header Missing)
+10023	WARN	(Information Disclosure - Debug Error Messages)
+10094	FAIL	(SQL Injection)
+10095	FAIL	(Cross Site Scripting)
+\end{lstlisting}
+
+\subsection{Configuration Trivy}
+
+Fichier \texttt{.trivyignore} :
+\begin{lstlisting}[caption=Exceptions Trivy]
+# Ignorer des CVE spécifiques après analyse
+CVE-2021-12345
+CVE-2022-67890
+
+# Ignorer des chemins
+/test/*
+/docs/*
+\end{lstlisting}
+
+%-------------------------%
+\chapter{Déploiement et supervision}
+
+\section{Déploiement sécurisé avec Docker}
+
+\subsection{Dockerfile optimisé}
+
+\begin{lstlisting}[language=docker, caption=Dockerfile sécurisé]
+# Stage 1: Build
+FROM node:18-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production && npm cache clean --force
+COPY . .
+RUN npm run build
+
+# Stage 2: Production
+FROM node:18-alpine
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nodejs -u 1001
+
+WORKDIR /app
+COPY --from=builder --chown=nodejs:nodejs /app/dist ./dist
+COPY --from=builder --chown=nodejs:nodejs /app/node_modules ./node_modules
+
+USER nodejs
+EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD node healthcheck.js
+
+CMD ["node", "dist/index.js"]
+\end{lstlisting}
+
+\subsection{Docker Compose pour environnement complet}
+
+\begin{lstlisting}[language=yaml, caption=docker-compose.yml avec supervision]
+version: '3.8'
+
+services:
+  app:
+    image: myapp:latest
+    ports:
+      - "8080:8080"
+    environment:
+      - NODE_ENV=production
+    networks:
+      - app-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - app-network
+
+  grafana:
+    image: grafana/grafana:latest
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    networks:
+      - app-network
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    ports:
+      - "9100:9100"
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  prometheus-data:
+  grafana-data:
+\end{lstlisting}
+
+\section{Configuration Prometheus}
+
+\begin{lstlisting}[language=yaml, caption=prometheus.yml]
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']
+
+  - job_name: 'application'
+    static_configs:
+      - targets: ['app:8080']
+    metrics_path: '/metrics'
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+rule_files:
+  - '/etc/prometheus/alert.rules.yml'
+\end{lstlisting}
+
+\section{Règles d'alertes}
+
+\begin{lstlisting}[language=yaml, caption=alert.rules.yml]
+groups:
+  - name: application_alerts
+    interval: 30s
+    rules:
+      - alert: HighCPUUsage
+        expr: cpu_usage_percent > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage detected"
+          description: "CPU usage is above 80% for 5 minutes"
+
+      - alert: HighMemoryUsage
+        expr: memory_usage_percent > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+
+      - alert: ApplicationDown
+        expr: up{job="application"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Application is down"
+          description: "Application has been down for 1 minute"
+
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High error rate detected"
+\end{lstlisting}
+
+\section{Dashboards Grafana}
+
+\begin{protip}{Dashboards recommandés}
+Importer les dashboards suivants depuis Grafana.com :
+\begin{itemize}
+  \item \textbf{Node Exporter Full} (ID: 1860) : métriques système
+  \item \textbf{Docker Container \& Host Metrics} (ID: 179) : métriques Docker
+  \item \textbf{Prometheus Stats} (ID: 2) : supervision Prometheus
+  \item \textbf{Application Metrics} : dashboard personnalisé
+\end{itemize}
+\end{protip}
+
+%-------------------------%
+\chapter{Bonnes pratiques DevSecOps}
+
+\section{Principes fondamentaux}
+
+\begin{enumerate}
+  \item \textbf{Shift Left Security} : intégrer la sécurité le plus tôt possible
+  \item \textbf{Automatisation} : automatiser tous les contrôles de sécurité
+  \item \textbf{Continuous Monitoring} : surveiller en continu les vulnérabilités
+  \item \textbf{Zero Trust} : ne jamais faire confiance, toujours vérifier
+  \item \textbf{Least Privilege} : donner le minimum de permissions nécessaires
+  \item \textbf{Defense in Depth} : multiplier les couches de sécurité
+\end{enumerate}
+
+\section{Checklist de sécurité}
+
+\subsection{Phase de développement}
+\begin{itemize}[label=$\square$]
+  \item Configuration des hooks pre-commit (Gitleaks, Semgrep)
+  \item Installation de plugins IDE (SonarLint, Snyk)
+  \item Formation des développeurs aux pratiques sécurisées
+  \item Revue de code systématique
+  \item Tests unitaires avec couverture > 80\%
+\end{itemize}
+
+\subsection{Phase CI/CD}
+\begin{itemize}[label=$\square$]
+  \item SAST sur chaque commit
+  \item SCA sur toutes les dépendances
+  \item Scan des images Docker
+  \item DAST avant déploiement
+  \item Vérification des secrets
+  \item Quality gates configurés
+\end{itemize}
+
+\subsection{Phase de déploiement}
+\begin{itemize}[label=$\square$]
+  \item Scan IaC (Terraform, Kubernetes)
+  \item Validation des configurations
+  \item Vérification des certificats SSL/TLS
+  \item Configuration des firewalls
+  \item Activation du logging centralisé
+\end{itemize}
+
+\subsection{Phase de production}
+\begin{itemize}[label=$\square$]
+  \item Monitoring actif (Prometheus + Grafana)
+  \item Alertes configurées
+  \item Logs centralisés (ELK)
+  \item Sauvegardes automatiques
+  \item Plan de réponse aux incidents
+  \item Détection d'anomalies runtime (Falco)
+\end{itemize}
+
+\section{Métriques DevSecOps à suivre}
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{|l|X|l|}
+\hline
+\textbf{Métrique} & \textbf{Description} & \textbf{Objectif} \\
+\hline
+MTTR & Mean Time To Remediate vulnerabilities & < 48h \\
+\hline
+Vulnerability Density & Nb vulnérabilités / 1000 LOC & < 1 \\
+\hline
+False Positive Rate & \% faux positifs détectés & < 20\% \\
+\hline
+Code Coverage & Couverture des tests & > 80\% \\
+\hline
+Deployment Frequency & Fréquence des déploiements & Quotidien \\
+\hline
+Change Failure Rate & \% déploiements échoués & < 15\% \\
+\hline
+Security Debt & Vulnérabilités non corrigées & 0 Critical \\
+\hline
+\end{tabularx}
+\caption{KPIs DevSecOps essentiels}
+\end{table}
+
+\section{Gestion des vulnérabilités}
+
+\subsection{Processus de triage}
+
+\begin{enumerate}
+  \item \textbf{Détection} : identification automatique via outils
+  \item \textbf{Classification} : évaluation de la sévérité (CVSS score)
+  \item \textbf{Priorisation} : selon criticité et exposition
+  \item \textbf{Remédiation} : correction ou mitigation
+  \item \textbf{Vérification} : validation de la correction
+  \item \textbf{Documentation} : traçabilité complète
+\end{enumerate}
+
+\subsection{SLA de remédiation recommandés}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Sévérité} & \textbf{Score CVSS} & \textbf{SLA} \\
+\hline
+Critical & 9.0 - 10.0 & 24 heures \\
+\hline
+High & 7.0 - 8.9 & 7 jours \\
+\hline
+Medium & 4.0 - 6.9 & 30 jours \\
+\hline
+Low & 0.1 - 3.9 & 90 jours \\
+\hline
+\end{tabular}
+\caption{SLA de correction des vulnérabilités}
+\end{table}
+
+%-------------------------%
+\chapter{Sécurité Kubernetes}
+
+\section{Scan de manifestes Kubernetes}
+
+\begin{lstlisting}[language=bash, caption=Analyse avec KICS]
+docker run -v $(pwd):/path checkmarx/kics:latest scan \
+  -p /path/k8s-manifests \
+  -o "/path/results" \
+  --report-formats json,html
+\end{lstlisting}
+
+\section{Policies avec OPA/Gatekeeper}
+
+\begin{lstlisting}[language=yaml, caption=Exemple de policy OPA]
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: must-have-labels
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+  parameters:
+    labels:
+      - key: "app"
+      - key: "environment"
+      - key: "owner"
+\end{lstlisting}
+
+\section{Runtime Security avec Falco}
+
+\begin{lstlisting}[language=yaml, caption=Installation Falco]
+helm repo add falcosecurity https://falcosecurity.github.io/charts
+helm repo update
+helm install falco falcosecurity/falco \
+  --namespace falco --create-namespace \
+  --set falco.grpc.enabled=true \
+  --set falco.grpcOutput.enabled=true
+\end{lstlisting}
+
+%-------------------------%
+\chapter{Conclusion}
+
+Ce document présente une approche complète et moderne du \textbf{DevSecOps}, intégrant les meilleures pratiques et outils de l'industrie.
+
+\section{Points clés à retenir}
+
+\begin{itemize}
+  \item \textbf{Sécurité dès la conception} : Shift Left pour détecter tôt
+  \item \textbf{Automatisation complète} : de la détection à la remédiation
+  \item \textbf{Approche multicouche} : SAST, SCA, DAST, IAST complémentaires
+  \item \textbf{Surveillance continue} : monitoring 24/7 en production
+  \item \textbf{Culture de collaboration} : responsabilité partagée Dev/Sec/Ops
+\end{itemize}
+
+\section{Évolutions futures}
+
+Les tendances émergentes en DevSecOps incluent :
+\begin{itemize}
+  \item \textbf{AI/ML pour la sécurité} : détection intelligente d'anomalies
+  \item \textbf{DevSecOps as Code} : politiques définies dans le code
+  \item \textbf{Zero Trust Architecture} : sécurité périmétrique abolie
+  \item \textbf{Supply Chain Security} : SBOM et signatures cryptographiques
+  \item \textbf{Cloud-Native Security} : Kubernetes, service mesh, eBPF
+\end{itemize}
+
+\vspace{1cm}
+\hrule
+\vspace{0.5cm}
+
+\textbf{Auteur :} Cherif Maryem \\
+\textbf{Email :} \texttt{cherif.maryem24@gmail.com} \\
+textbf{Linkedin :} 
+\texttt{www.linkedin.com/in/cherif-maryem
+} \\
+textbf{Github :} 
+\texttt{https://github.com/maryeeem
+} \\
+\textbf{Spécialité :} Cybersécurité et DevSecOps \\
+\textbf{Localisation :} Ariana, Tunisie \\
+\textbf{Date :} Novembre 2025
+
+\end{document}
